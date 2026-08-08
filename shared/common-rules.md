@@ -273,6 +273,7 @@ orchestrator は plan モードにおいて、新規タスクを dashboard に�
 - ユーザーから報告された問題・障害・要望は、作業の有無にかかわらず即座にタスク登録する
 - 質問・疑問のみ（作業を伴わない情報要求）はタスク登録不要
 - 暫定対処が発生した場合は、別途「根本解決」タスクを登録し依存関係を張る
+- `locked_by` はタスクのステータスが `completed` または `cancelled` に変更される際に必ず null クリアすること。また、`in_progress` から `pending` へのロールバック時もクリアする。この処理は `dashboard.py` の `update_task()` 関数で適用すること
 
 ### 5.2 登録者の分担
 
@@ -318,6 +319,14 @@ pending → in_progress → blocked（確認待ち/質問） → completed
 
 - `blocked` は「確認待ち」または「質問あり」の2用途で使用
 - blocker のプレフィックスで区別: `[CONFIRM]` = 確認待ち, `[QUESTION]` = 質問
+
+### 5.5.1 キャンセル済みタスクの自動アーカイブ
+
+- `cancelled` ステータスのタスクは、完了時刻（`completed_at`）から 7 日経過後に自動アーカイブ（`archived`）される
+- 自動アーカイブは `dashboard.py` の `auto_archive()` 関数、または dispatcher のセッション初期化時に実行する
+- 親タスクがアーカイブされても、子タスクは各自のステータスに従って独立にアーカイブ判断される（親のアーカイブが子に伝播することはない）
+- 例外: 親タスクが `pending` / `in_progress` / `blocked` の場合は、子タスクのアーカイブを延期する（アクティブな親を持つ子はアーカイブしない）
+- 手動アーカイブは常に可能（`dashboard_update_task` で明示的に `archived` に設定）
 
 ### 5.6 agent="user" のタスク
 
@@ -368,7 +377,7 @@ pending → in_progress → blocked（確認待ち/質問） → completed
 
 共通ルール・エージェント定義・コマンド定義などのグローバル設定ファイルを
 参照する必要がある場合、**絶対パスを直接 `read` すること**。
-`C:\Users\nakam` を起点とした `**/` glob は絶対に使用しないこと。
+`/home/nakamu` を起点とした `**/` glob は絶対に使用しないこと。
 
 glob の検索起点は常にプロジェクトディレクトリ以下に限定し、
 ホームディレクトリ全体を走査するパターンは禁止する。
@@ -377,33 +386,33 @@ glob の検索起点は常にプロジェクトディレクトリ以下に限定
 
 | カテゴリ | ファイル | 絶対パス |
 |---------|---------|---------|
-| 共通ルール | common-rules.md | `C:\Users\nakam\.opencode\shared\common-rules.md` |
-| 共通ルール | guardrails-compact.md | `C:\Users\nakam\.opencode\shared\guardrails-compact.md` |
-| 共通ルール | delegation-template.md | `C:\Users\nakam\.opencode\shared\delegation-template.md` |
-| エージェント定義 | dispatcher.md | `C:\Users\nakam\.config\opencode\agents\dispatcher.md` |
-| エージェント定義 | orchestrator.md | `C:\Users\nakam\.config\opencode\agents\orchestrator.md` |
-| エージェント定義 | general.md | `C:\Users\nakam\.config\opencode\agents\general.md` |
-| エージェント定義 | explore.md | `C:\Users\nakam\.config\opencode\agents\explore.md` |
-| エージェント定義 | scout.md | `C:\Users\nakam\.config\opencode\agents\scout.md` |
-| エージェント定義 | tester.md | `C:\Users\nakam\.config\opencode\agents\tester.md` |
-| コマンド定義 | handoff.md | `C:\Users\nakam\.config\opencode\commands\handoff.md` |
-| コマンド定義 | resume.md | `C:\Users\nakam\.config\opencode\commands\resume.md` |
-| コマンド定義（グローバル） | *.md | `C:\Users\nakam\.config\opencode\commands\*.md` |
-| ツール定義 | dashboard.ts | `C:\Users\nakam\.config\opencode\tools\dashboard.ts` |
-| ツール定義 | gate1-validator.ts | `C:\Users\nakam\.config\opencode\tools\gate1-validator.ts` |
-| ダッシュボード | server.py | `C:\dev\executive\dashboard\server.py` |
-| ダッシュボード | dashboard.py | `C:\dev\executive\dashboard\dashboard.py` |
+| 共通ルール | common-rules.md | `/home/nakamu/.opencode/shared/common-rules.md` |
+| 共通ルール | guardrails-compact.md | `/home/nakamu/.opencode/shared/guardrails-compact.md` |
+| 共通ルール | delegation-template.md | `/home/nakamu/.opencode/shared/delegation-template.md` |
+| エージェント定義 | dispatcher.md | `/home/nakamu/.config/opencode/agents/dispatcher.md` |
+| エージェント定義 | orchestrator.md | `/home/nakamu/.config/opencode/agents/orchestrator.md` |
+| エージェント定義 | general.md | `/home/nakamu/.config/opencode/agents/general.md` |
+| エージェント定義 | explore.md | `/home/nakamu/.config/opencode/agents/explore.md` |
+| エージェント定義 | scout.md | `/home/nakamu/.config/opencode/agents/scout.md` |
+| エージェント定義 | tester.md | `/home/nakamu/.config/opencode/agents/tester.md` |
+| コマンド定義 | handoff.md | `/home/nakamu/.config/opencode/commands/handoff.md` |
+| コマンド定義 | resume.md | `/home/nakamu/.config/opencode/commands/resume.md` |
+| コマンド定義（グローバル） | *.md | `/home/nakamu/.config/opencode/commands/*.md` |
+| ツール定義 | dashboard.ts | `/home/nakamu/.config/opencode/tools/dashboard.ts` |
+| ツール定義 | gate1-validator.ts | `/home/nakamu/.config/opencode/tools/gate1-validator.ts` |
+| ダッシュボード | server.py | `/home/nakamu/dev/executive/dashboard/server.py` |
+| ダッシュボード | dashboard.py | `/home/nakamu/dev/executive/dashboard/dashboard.py` |
 | ※ | dashboard_* ツール群は全プロジェクトで常に利用可能なグローバルツールです。上記パスはサーバーファイル配置場所の参照用です。ツールの利用にファイルの存在確認は不要です。 | |
-| ツール | build-index.py | `C:\Users\nakam\.opencode\shared\build-index.py` |
-| OpenCode DB | opencode.db | `C:\Users\nakam\.local\share\opencode\opencode.db` |
-| OpenCode ログ | log/ | `C:\Users\nakam\.local\share\opencode\log\` |
+| ツール | build-index.py | `/home/nakamu/.opencode/shared/build-index.py` |
+| OpenCode DB | opencode.db | `/home/nakamu/.local/share/opencode/opencode.db` |
+| OpenCode ログ | log/ | `/home/nakamu/.local/share/opencode/log/` |
 
 ### 7.3 glob 使用時の制約
 
-- glob の検索起点は **プロジェクトディレクトリ（`C:\dev\<project>`）以下に限定**する
-- `C:\Users\nakam` からの `**/` glob は絶対に使用しない
+- glob の検索起点は **プロジェクトディレクトリ（`/home/nakamu/dev/<project>`）以下に限定**する
+- `/home/nakamu` からの `**/` glob は絶対に使用しない
 - グローバル設定ファイルを探す必要がある場合は、上記 7.2 の絶対パス一覧を参照し、`read` で直接読み取る
-- どうしても glob で探す必要がある場合は、検索起点を絞り込む（例: `C:\Users\nakam\.config\opencode\` や `C:\Users\nakam\.opencode\`）
+- どうしても glob で探す必要がある場合は、検索起点を絞り込む（例: `/home/nakamu/.config/opencode/` や `/home/nakamu/.opencode/`）
 
 ### 7.4 グローバル配置ルール（Global Placement Rule）
 
@@ -424,11 +433,11 @@ glob の検索起点は常にプロジェクトディレクトリ以下に限定
 
 | 種別 | グローバル配置先 |
 |------|----------------|
-| ツール定義 | `C:\Users\nakam\.config\opencode\tools\` |
-| エージェント定義 | `C:\Users\nakam\.config\opencode\agents\` |
-| 共通ルール | `C:\Users\nakam\.opencode\shared\` |
-| コマンド定義 | `C:\Users\nakam\.config\opencode\commands\` |
-| プラグイン | `C:\Users\nakam\.config\opencode\plugins\` |
+| ツール定義 | `/home/nakamu/.config/opencode/tools/` |
+| エージェント定義 | `/home/nakamu/.config/opencode/agents/` |
+| 共通ルール | `/home/nakamu/.opencode/shared/` |
+| コマンド定義 | `/home/nakamu/.config/opencode/commands/` |
+| プラグイン | `/home/nakamu/.config/opencode/plugins/` |
 
 #### 7.4.3 プロジェクトローカル配置の対象
 
@@ -460,7 +469,7 @@ glob の検索起点は常にプロジェクトディレクトリ以下に限定
 | Gate | 段階 | 検証対象 | 検証者 | 目的 |
 |------|------|---------|--------|------|
 | GATE 1 | 計画段階 | orchestrator の計画（タスク分解・依存関係・リスク分類） | dispatcher（orchestrator の自己評価を検証） | 計画不備の早期発見。誤った計画に基づく worker 作業の無駄を防止 |
-| GATE 2 | 実行段階 | worker の成果物（コード・テスト・設計一貫性） | quality-gate（worker 成果物をチェック） | 実装品質の確保 |
+| GATE 2 | 実行段階 | worker の成果物（コード・テスト・設計一貫性） | quality-gate（コード品質）+ uat-agent（ユーザー受入検証） | 実装品質とユーザー要件充足の確保 |
 
 GATE 1 の内部フェーズ:
 1. orchestrator が plan を生成し GATE 1 JSON を出力
@@ -494,7 +503,7 @@ GATE 1 の内部フェーズ:
 
 ### 8.3 GATE 2 要件（実行品質ゲート）
 
-- quality-gate は worker 成果物に対して以下の13の責務を実行する（各責務の詳細定義は `C:\Users\nakam\.config\opencode\agents\quality-gate.md` を参照）:
+- quality-gate は worker 成果物に対して以下の13の責務を実行する（各責務の詳細定義は `/home/nakamu/.config/opencode/agents/quality-gate.md` を参照）:
   1. Test Existence Confirmation
   2. Scope Auditing
   3. Completion Confirmation
@@ -508,8 +517,10 @@ GATE 1 の内部フェーズ:
   11. Docker Compose Definition Check (Check D)
   12. Deploy Readiness Check (Check E, 統合ゲート)
   13. Test Deficiency Deep Analysis（テスト不足深度分析）
+- GATE 2 は quality-gate（コード品質チェック）と uat-agent（ユーザー受け入れテスト）の2段階で構成される。quality-gate が PASS した後、ユーザー可視変更を含むタスクについては uat-agent による受け入れ検証を実施する。uat-agent 定義は `/home/nakamu/.config/opencode/agents/uat-agent.md` を参照。
+
 - GATE 2 の呼び出しは orchestrator（複雑依頼）または dispatcher（単純依頼）が行う
-- quality-gate 定義は `C:\Users\nakam\.config\opencode\agents\quality-gate.md` を参照
+- quality-gate 定義は `/home/nakamu/.config/opencode/agents/quality-gate.md` を参照
 
 ### 8.4 必須通過ルール
 
@@ -519,6 +530,7 @@ GATE 1 の内部フェーズ:
   GATE 1 FAIL → GATE 2 へ進行禁止（replan 必須）
   GATE 1 では gate1_validate 実行必須（未実行時は GATE 1 FAIL 扱い）
   GATE 2 FAIL → blocker + corrective task（スキップ禁止）
+  GATE 2 PASS → uat-agent チェック（ユーザー可視変更がある場合）→ 完了
 ```
 
 - GATE 1 を通過したタスクは、必ず GATE 2 による品質チェックを受けること
@@ -537,6 +549,7 @@ GATE 1 の内部フェーズ:
 | GATE 1 自己評価の形骸化 | orchestrator が全項目 PASS とだけ書いて実質的な検証を行わない | 偽陽性。不備のある計画が GATE 1 をすり抜ける |
 | 無限 replan ループ | GATE 1 FAIL → replan → FAIL → replan ... が制限なく繰り返される | リソース枯渇。3回制限で防止 |
 | gate1_validate スキップ | orchestrator が GATE 1 自己評価で gate1_validate 検証を省略し手動判定のみで PASS とする | 検証の形骸化。決定論的検証が行われず、偽陽性が発生する |
+| UAT スキップ | GATE 2 PASS を理由に uat-agent を省略 | コード品質は合格でもユーザー要件を満たさない可能性がある |
 
 
 ### 8.6 Chain-of-Verification（CoV）意味検証
